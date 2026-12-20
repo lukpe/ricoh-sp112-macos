@@ -1,53 +1,49 @@
-First of all, you bought wrong printer :) This "driver" is not in 
-production state. It was only an expirement.
+# Install
 
-So, installation procedures:
+1. Connect the printer by USB and turn it on.
+2. Open RicohDDST-arm64.pkg (Apple silicon) or RicohDDST-x86_64.pkg (Intel), from
+   https://github.com/lukpe/ricoh-sp112-macos/releases
 
-1) Open terminal, execute `check-requirements` script, you should see, that
-   all required components are correctly installed and available.
+The printer gets added automatically and works from any application. Nothing
+else is needed on that Mac. If the printer was not connected, connect it and run:
 
-2) Install unavailable components
+    sudo /Library/Printers/RicohDDST/add-printer
 
-3) Copy `pstoricohddst-gdi` to cups' filters directory (usually
-   /usr/lib/cups/filter). 
+The package is not signed. If macOS refuses to open it after a download, allow it
+in System Settings, Privacy & Security.
 
-4) Make sure it is executable by lp user and owned by root:root (i.e.
-   chown root:root pstoricohddst-gdi) 
+# Build the package
 
-5) Add printer through CUPS' web interface (usually
-   http://localhost:631/), click 'Choose file' and select one of provided PPD-files
+Once, on a Mac with Homebrew (https://brew.sh/):
 
-6) Print!
+    brew install ghostscript jbigkit
+    ./build-pkg
 
+This makes build/RicohDDST-<processor>.pkg. It works on Macs with the same processor type and
+the same or newer macOS than the script prints. `pbmtojbg` is part of jbigkit, NOT
+netpbm; they conflict, so you may need to `brew unlink netpbm` first.
 
+To check it without paper (installs the package and prints to a file through a
+temporary CUPS queue):
 
-If you have troubles with printing:
+    ./test-pkg
 
- 1) Open terminal, execute `check-requirements` script, copy the output.
+To release, push a tag: GitHub Actions builds, tests and publishes both packages.
 
- 2) Remove all /tmp/pstoricohddst-gdi* directories if found
+    git tag v1.0.0
+    git push origin v1.0.0
 
- 3) Enable debug behavior by editing `/usr/lib/cups/filterpstoricohddst-gdi`
-    file (line 4)
+# Uninstall
 
- 4) Re-install printer in cups, make sure printing queue is clear
+Remove the printer in System Settings, then:
 
- 5) Send test page
+    sudo rm -rf /Library/Printers/RicohDDST
+    sudo pkgutil --forget local.ricohddst
 
- 6) Wait for 60 seconds
+# Troubleshooting
 
- 7) In terminal, become root and execute (without pound):
-    # grep 'pstoricohddst-gdi' /var/log/*log
-    and
-    # ls -la /tmp/pstoricohddst-gdi*
+Look for `pstoricohddst-gdi` in /var/log/cups/error_log.
 
- 8) Copy whole output of previous commands
-
- 9) Log in to Github (or register if you're unregistered)
-
-10) Open an issue (https://github.com/madlynx/ricoh-sp100/issues/new) with
-    problem description, add output of steps 1) and 6)
-
-11) Wait... :) And never ever write me letters through e-mail (I never open
-    spam folder, but your mail will arrive there with 146% expectancy)
-
+For more, set DEBUG=yes in /Library/Printers/RicohDDST/pstoricohddst-gdi. The filter
+then writes to the system log and keeps its temporary directory,
+/var/spool/cups/tmp/pstoricohddst-gdi-*. Set it back to `no` afterwards.

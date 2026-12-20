@@ -1,0 +1,115 @@
+#!/bin/bash
+#
+# Builds build/RicohDDST-<processor>.pkg: an installer with the filter, PPD-files
+# and own copies of Ghostscript and pbmtojbg, taken from Homebrew. Everything goes
+# to /Library/Printers/RicohDDST, where the strict CUPS sandbox lets it run.
+# Homebrew is needed only here, not where the package gets installed.
+
+set -e
+cd "$(dirname "$0")"
+brew="${HOMEBREW_PREFIX:-$([ -d /opt/homebrew ] && echo /opt/homebrew || echo /usr/local)}"
+out="build/RicohDDST"
+
+for tool in gs pbmtojbg; do
+    [ -x "$brew/bin/$tool" ] || { echo "$brew/bin/$tool not found, see INSTALL" >&2; exit 1; }
+done
+
+rm -rf "$out"
+mkdir -p "$out/bin" "$out/lib" "$out/share"
+
+used=()
+
+# Copies libraries used by $1 and points $1 to the copies ($2 is the path to them)
+function relink() {
+    local dep name src
+    for dep in $(otool -L "$1" | tail -n +2 | awk '{ print $1 }'); do
+        case "$dep" in
+            /usr/lib/*|/System/*) continue ;;
+            /*) src="$dep" ;;
+            *) src="$brew/lib/$(basename "$dep")" ;;
+        esac
+        name="$(basename "$dep")"
+        [ "$name" = "$(basename "$1")" ] && continue
+        install_name_tool -change "$dep" "$2/$name" "$1" 2>/dev/null
+        [ -e "$out/lib/$name" ] && continue
+        [ -e "$src" ] || { echo "$dep (used by $1) not found" >&2; exit 1; }
+        cp -L "$src" "$out/lib/$name"
+        used+=("$(realpath "$src")")
+        chmod 755 "$out/lib/$name"
+        install_name_tool -id "@loader_path/$name" "$out/lib/$name" 2>/dev/null
+        relink "$out/lib/$name" "@loader_path"
+    done
+    # Changed binaries have to be signed again, or they get killed
+    codesign --force --sign - "$1" 2>/dev/null
+}
+
+for tool in gs pbmtojbg; do
+    cp -L "$brew/bin/$tool" "$out/bin/$tool"
+    used+=("$(realpath "$brew/bin/$tool")")
+    chmod 755 "$out/bin/$tool"
+    relink "$out/bin/$tool" "@loader_path/../lib"
+done
+
+for dir in Resource lib iccprofiles fonts; do
+    [ -d "$brew/share/ghostscript/$dir" ] && cp -RL "$brew/share/ghostscript/$dir" "$out/share/"
+done
+
+# Licenses of everything copied, and where to get its source code
+mkdir "$out/licenses"
+formulae="$(printf '%s\n' "${used[@]}" | sed -E 's|.*/Cellar/([^/]+)/.*|\1|' | sort -u)"
+for formula in $formulae; do
+    for file in "$brew/opt/$formula"/{LICENSE,LICENCE,COPYING,COPYRIGHT,Copyright,README}*; do
+        [ -f "$file" ] || continue
+        mkdir -p "$out/licenses/$formula"
+        cp -L "$file" "$out/licenses/$formula/"
+    done
+done
+# Tab separated: name, version, license, sha256, source
+brew info --json=v2 $formulae | /usr/bin/ruby -rjson -e '
+    JSON.parse(STDIN.read)["formulae"].each do |f|
+        puts [f["name"], f["versions"]["stable"], f["license"], f["urls"]["stable"]["checksum"], f["urls"]["stable"]["url"]].join("\t")
+    end' > "$out/licenses/SOURCES.tsv"
+cp "$out/licenses/SOURCES.tsv" build/
+
+# Keeps fontconfig away from the Homebrew configuration, which is not accessible
+echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig></fontconfig>' > "$out/share/fonts.conf"
+chmod -R u+w,go-w,a+rX "$out"
+xattr -cr "$out"
+
+if otool -L "$out"/bin/* "$out"/lib/* | grep "^$(printf '\t')$brew"; then
+    echo "Some libraries still point to Homebrew" >&2
+    exit 1
+fi
+
+mkdir "$out/ppd"
+cp RICOH_Aficio_SP_*.ppd "$out/ppd/"
+install -m 755 pstoricohddst-gdi "$out/pstoricohddst-gdi"
+install -m 755 add-printer "$out/add-printer"
+
+# Homebrew binaries work only on the same processor type and the same or newer macOS
+arch="$(uname -m)"
+pkg="build/RicohDDST-$arch.pkg"
+minos="$(otool -l "$out"/bin/* "$out"/lib/* | awk '$1 == "minos" { print $2 }' | sort -t. -k1,1n -k2,2n | tail -1)"
+
+scripts="$(mktemp -d)"
+trap 'rm -rf "$scripts"' EXIT
+printf '#!/bin/bash\n/Library/Printers/RicohDDST/add-printer\nexit 0\n' > "$scripts/postinstall"
+chmod 755 "$scripts/postinstall"
+
+pkgbuild --quiet --root "$out" --install-location /Library/Printers/RicohDDST --ownership recommended \
+    --scripts "$scripts" --identifier local.ricohddst --version "${VERSION:-$(date +%Y.%m.%d)}" build/driver.pkg
+cat > build/distribution.xml <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Ricoh SP printer driver</title>
+    <options customize="never" require-scripts="false" hostArchitectures="$arch"/>
+    <domains enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="$minos"/></allowed-os-versions></volume-check>
+    <choices-outline><line choice="driver"/></choices-outline>
+    <choice id="driver" title="Driver"><pkg-ref id="local.ricohddst"/></choice>
+    <pkg-ref id="local.ricohddst">driver.pkg</pkg-ref>
+</installer-gui-script>
+EOF
+productbuild --quiet --distribution build/distribution.xml --package-path build "$pkg"
+rm -f build/driver.pkg build/distribution.xml
+echo "Built $pkg ($(du -h "$pkg" | awk '{ print $1 }')) for $arch, macOS $minos or newer"

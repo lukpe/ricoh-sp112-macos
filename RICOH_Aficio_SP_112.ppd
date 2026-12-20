@@ -23,8 +23,8 @@
 *1284DeviceID: "MFG:MFPrinter ;MDL:Laser Pro LL;CMD:AUTOMATIC,PJL,GDI_RL;DES:MFPrinter Laser Pro LL;CLS:PRINTER;VER:v1.03e ;NS:L507124L8090042;"
 *cupsVersion: 1.6
 *cupsModelNumber: 0
-*cupsManualCopies: False
-*cupsFilter: "application/vnd.cups-postscript 100 pstoricohddst-gdi"
+*cupsManualCopies: True
+*cupsFilter: "application/vnd.cups-postscript 100 /Library/Printers/RicohDDST/pstoricohddst-gdi"
 *cupsLanguages: "en"
 *OpenUI *PageSize/Media Size: PickOne
 *OrderDependency: 10 AnySetup *PageSize

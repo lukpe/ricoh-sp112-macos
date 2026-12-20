@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# Prints through a real CUPS queue, with its sandbox, to a local socket instead of
+# a printer, and checks the result. Installs build/RicohDDST-<processor>.pkg first;
+# use --no-install to test the installed version.
+
+cd "$(dirname "$0")"
+queue="ricohddst_test_$$"
+tools="/Library/Printers/RicohDDST"
+tmp="$(mktemp -d)"
+
+[ "$1" = "--no-install" ] || sudo installer -pkg "build/RicohDDST-$(uname -m).pkg" -target / || exit 1
+
+function cleanup() {
+    cancel -a "$queue" 2>/dev/null
+    lpadmin -x "$queue" 2>/dev/null
+    kill "$server" 2>/dev/null
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# Two A4 pages: text and a black square
+cat > "$tmp/test.ps" <<'EOF'
+%!PS-Adobe-3.0
+%%Pages: 2
+%%Page: 1 1
+<</PageSize[595 842]>>setpagedevice
+/Helvetica findfont 28 scalefont setfont 60 760 moveto (Ricoh driver test) show showpage
+%%Page: 2 2
+100 100 200 200 rectfill showpage
+%%EOF
+EOF
+PATH="$tools/bin:$PATH" GS_LIB="$tools/share/Resource/Init:$tools/share/lib:$tools/share/Resource/Font:$tools/share/fonts" \
+    gs -q -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -sOutputFile="$tmp/test.pdf" "$tmp/test.ps" || exit 1
+
+/usr/bin/ruby -rsocket -e '
+    server = TCPServer.new("127.0.0.1", 0)
+    File.write(ARGV[0] + "/port", server.addr[1])
+    client = server.accept
+    File.binwrite(ARGV[0] + "/part", client.read)
+    File.rename(ARGV[0] + "/part", ARGV[0] + "/out.prn")' "$tmp" &
+server=$!
+for i in $(seq 50); do [ -s "$tmp/port" ] && break; sleep 0.1; done
+
+lpadmin -p "$queue" -E -v "socket://127.0.0.1:$(cat "$tmp/port")" -o printer-is-shared=false \
+    -P "$tools/ppd/RICOH_Aficio_SP_112.ppd" 2>/dev/null || { echo "Cannot add the test queue"; exit 1; }
+lp -d "$queue" -n 2 -o media=A4 "$tmp/test.pdf" || exit 1
+for i in $(seq 60); do [ -f "$tmp/out.prn" ] && break; sleep 1; done
+[ -f "$tmp/out.prn" ] || { echo "FAIL: nothing printed"; lpstat -p "$queue"; tail -30 /var/log/cups/error_log; exit 1; }
+
+# 2 pages x 2 copies, every image complete and framed by printer commands
+/usr/bin/ruby -e '
+    data = File.binread(ARGV[0])
+    abort "FAIL: no PJL header" unless data.start_with?("\e%-12345X@PJL\r\n".b)
+    abort "FAIL: no PJL footer" unless data.end_with?("@PJL EOJ\r\n\e%-12345X\n".b)
+    pages = []
+    pos = 0
+    while (m = data.match(/PAPERWIDTH=(\d+)\r\n@PJL SET PAPERLENGTH=(\d+)\r\n@PJL SET RESOLUTION=600\r\n@PJL SET IMAGELEN=(\d+)\r\n/n, pos))
+        image = data[m.end(0), m[3].to_i]
+        pos = m.end(0) + m[3].to_i
+        abort "FAIL: wrong image length" unless data[pos..-1].start_with?("@PJL SET DOTCOUNT=")
+        abort "FAIL: wrong image size" unless image[4, 8].unpack("NN") == [m[1].to_i, m[2].to_i]
+        pages << [m[1].to_i, m[2].to_i, image]
+    end
+    abort "FAIL: #{pages.size} pages instead of 4" unless pages.size == 4
+    abort "FAIL: not A4" unless pages.all? { |w, h, _| (w - 4958).abs < 8 && (h - 7017).abs < 8 }
+    abort "FAIL: copies differ" unless pages[0] == pages[2] && pages[1] == pages[3] && pages[0] != pages[1]
+    puts "OK: 4 pages"' "$tmp/out.prn"
