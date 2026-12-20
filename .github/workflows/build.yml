@@ -43,12 +43,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          name: package
           path: artifacts
       - name: Collect packages and (L/A)GPL source code
         run: |
           mkdir release
-          cp artifacts/*/*.pkg release/
-          cat artifacts/*/SOURCES.tsv | sort -u | grep GPL | while IFS=$'\t' read -r name version license sum url; do
+          cp artifacts/*.pkg release/
+          cat artifacts/SOURCES.tsv | sort -u | grep GPL | while IFS=$'\t' read -r name version license sum url; do
             file="release/source-$name-$version.tar.${url##*.}"
             curl -fsSL --retry 3 -o "$file" "$url"
             echo "$sum  $file" | sha256sum -c
@@ -58,7 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          arm=$(cat artifacts/*/min-macos-arm64)
+          arm=$(cat artifacts/min-macos-arm64)
           cat > notes.md <<EOF
           Connect the printer by USB, turn it on and open RicohDDST-arm64.pkg. Needs Apple silicon and macOS $arm or newer.
 
