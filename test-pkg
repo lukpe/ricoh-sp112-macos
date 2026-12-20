@@ -33,6 +33,10 @@ EOF
 PATH="$tools/bin:$PATH" GS_LIB="$tools/share/Resource/Init:$tools/share/lib:$tools/share/Resource/Font:$tools/share/fonts" \
     gs -q -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -sOutputFile="$tmp/test.pdf" "$tmp/test.ps" || exit 1
 
+# Without a match macOS picks some other driver when the printer gets connected
+lpinfo --device-id "MFG:RICOH ;CMD:GDI;MDL:SP 112 DDST;CLS:PRINTER;" -m | tee /dev/stderr | head -1 \
+    | grep -q 'RICOH_Aficio_SP_112.ppd' || { echo "FAIL: macOS does not match the SP 112 to its PPD-file"; exit 1; }
+
 /usr/bin/ruby -rsocket -e '
     server = TCPServer.new("127.0.0.1", 0)
     File.write(ARGV[0] + "/port", server.addr[1])

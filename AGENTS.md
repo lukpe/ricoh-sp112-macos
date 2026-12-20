@@ -13,6 +13,7 @@ macOS-only CUPS driver for Ricoh Aficio SP-100/SP-200-family laser printers. No 
 
 ## Non-obvious
 - The strict CUPS sandbox blocks `/opt/homebrew`. That is why the tools are bundled; do not point the filter at Homebrew or ask users to relax the sandbox.
+- `*1284DeviceID` in the SP 112 PPD is the real one and lets macOS pick the driver on plug-in (else it may choose DYMO). SP 100/204 still have a placeholder.
 - No here-documents (`<<`) in the filter: bash makes temp files for them, the CUPS sandbox blocks those and the PJL is silently lost.
 - `pbmtojbg -p 72 -o 3 -m 0 -q` parameters are printer-specific — do not "modernize" them.
 - `DOTCOUNT=1132782` is hardcoded per page — a known limitation, not a bug to "fix" without domain knowledge.

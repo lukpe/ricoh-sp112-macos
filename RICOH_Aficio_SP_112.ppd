@@ -7,8 +7,8 @@
 *LanguageEncoding: ISOLatin1
 *PCFileName: "rsp112.ppd"
 *Product: "(Ricoh Aficio SP 112)"
-*Manufacturer: "Ricoh"
-*ModelName: "Ricoh Aficio SP 112"
+*Manufacturer: "RICOH"
+*ModelName: "RICOH SP 112 DDST"
 *ShortNickName: "Ricoh Aficio SP 112"
 *NickName: "Ricoh Aficio SP 112, pstoricohddst-gdi 0.5 alpha"
 *PSVersion: "(3010.000) 0"
@@ -20,7 +20,7 @@
 *LandscapeOrientation: Plus90
 *TTRasterizer: Type42
 *% Driver-defined attributes...
-*1284DeviceID: "MFG:MFPrinter ;MDL:Laser Pro LL;CMD:AUTOMATIC,PJL,GDI_RL;DES:MFPrinter Laser Pro LL;CLS:PRINTER;VER:v1.03e ;NS:L507124L8090042;"
+*1284DeviceID: "MFG:RICOH ;CMD:GDI;MDL:SP 112 DDST;CLS:PRINTER;"
 *cupsVersion: 1.6
 *cupsModelNumber: 0
 *cupsManualCopies: True

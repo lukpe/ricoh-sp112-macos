@@ -5,7 +5,9 @@
    https://github.com/lukpe/ricoh-sp112-macos/releases
 
 The printer gets added automatically and works from any application. Nothing
-else is needed on that Mac. If the printer was not connected, connect it and run:
+else is needed on that Mac. If it was not connected, macOS adds an SP 112 when you
+connect it. If it picks a wrong driver (e.g. DYMO), remove that printer in System
+Settings and run:
 
     sudo /Library/Printers/RicohDDST/add-printer
 
@@ -38,6 +40,7 @@ To release, push a tag: GitHub Actions builds, tests and publishes both packages
 Remove the printer in System Settings, then:
 
     sudo rm -rf /Library/Printers/RicohDDST
+    sudo rm /Library/Printers/PPDs/Contents/Resources/RICOH_Aficio_SP_*.ppd
     sudo pkgutil --forget local.ricohddst
 
 # Troubleshooting

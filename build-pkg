@@ -93,7 +93,15 @@ minos="$(otool -l "$out"/bin/* "$out"/lib/* | awk '$1 == "minos" { print $2 }' |
 
 scripts="$(mktemp -d)"
 trap 'rm -rf "$scripts"' EXIT
-printf '#!/bin/bash\n/Library/Printers/RicohDDST/add-printer\nexit 0\n' > "$scripts/postinstall"
+cat > "$scripts/postinstall" <<'EOF'
+#!/bin/bash
+# macOS looks here for a driver when a printer gets connected later
+ppds="/Library/Printers/PPDs/Contents/Resources"
+mkdir -p "$ppds"
+install -o root -g wheel -m 644 /Library/Printers/RicohDDST/ppd/*.ppd "$ppds/"
+/Library/Printers/RicohDDST/add-printer
+exit 0
+EOF
 chmod 755 "$scripts/postinstall"
 
 pkgbuild --quiet --root "$out" --install-location /Library/Printers/RicohDDST --ownership recommended \
