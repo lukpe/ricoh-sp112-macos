@@ -1,13 +1,12 @@
 # Install
 
 1. Connect the printer by USB and turn it on.
-2. Open RicohDDST-arm64.pkg (Apple silicon) or RicohDDST-x86_64.pkg (Intel), from
+2. Open RicohDDST-arm64.pkg (Apple silicon only), from
    https://github.com/lukpe/ricoh-sp112-macos/releases
 
 The printer gets added automatically and works from any application. Nothing
 else is needed on that Mac. If it was not connected, macOS adds an SP 112 when you
-connect it. If it picks a wrong driver (e.g. DYMO), remove that printer in System
-Settings and run:
+connect it. If it picks a wrong driver (e.g. DYMO), open the package again or run:
 
     sudo /Library/Printers/RicohDDST/add-printer
 
@@ -24,13 +23,14 @@ Once, on a Mac with Homebrew (https://brew.sh/):
 This makes build/RicohDDST-<processor>.pkg. It works on Macs with the same processor type and
 the same or newer macOS than the script prints. `pbmtojbg` is part of jbigkit, NOT
 netpbm; they conflict, so you may need to `brew unlink netpbm` first.
+For an Intel Mac build it on one; that was not tested.
 
 To check it without paper (installs the package and prints to a file through a
 temporary CUPS queue):
 
     ./test-pkg
 
-To release, push a tag: GitHub Actions builds, tests and publishes both packages.
+To release, push a tag: GitHub Actions builds, tests and publishes the package.
 
     git tag v1.0.0
     git push origin v1.0.0

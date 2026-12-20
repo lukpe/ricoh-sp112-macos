@@ -4,8 +4,9 @@ Makes the Ricoh Aficio SP 112 USB laser printer work on current macOS. Also has
 PPD-files for SP 100 and SP 204, which were not tested on macOS.
 
 1. Connect the printer by USB and turn it on.
-2. Open the package from [Releases](https://github.com/lukpe/ricoh-sp112-macos/releases):
-   `RicohDDST-arm64.pkg` for Apple silicon, `RicohDDST-x86_64.pkg` for Intel.
+2. Open `RicohDDST-arm64.pkg` from
+   [Releases](https://github.com/lukpe/ricoh-sp112-macos/releases). It is for Apple
+   silicon only; for Intel it has to be built, see [INSTALL](INSTALL).
 
 The printer gets added automatically. Homebrew or changes to the CUPS sandbox are
 not needed. The package is not signed, so macOS may ask you to allow it in System

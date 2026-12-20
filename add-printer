@@ -12,8 +12,15 @@ while read -r class uri; do
     ppd="$ppds/RICOH_Aficio_SP_$model.ppd"
     [ -f "$ppd" ] || { echo "Ricoh SP $model is connected, but there is no PPD-file for it"; continue; }
     found="yes"
-    lpadmin -p "Ricoh_SP_$model" -D "Ricoh SP $model" -E -v "$uri" -P "$ppd" -o printer-is-shared=false 2>/dev/null \
-        && echo "Added: Ricoh SP $model" || { echo "Cannot add Ricoh SP $model"; exit 1; }
+
+    # macOS may have added it already, maybe with a wrong driver. Then only set the driver
+    queue="$(lpstat -v 2>/dev/null | awk -v uri="$uri" '$NF == uri { sub(/:$/, "", $(NF - 1)); print $(NF - 1); exit }')"
+    if [ -n "$queue" ]; then
+        lpadmin -p "$queue" -P "$ppd" 2>/dev/null
+    else
+        queue="Ricoh_SP_$model"
+        lpadmin -p "$queue" -D "Ricoh SP $model" -E -v "$uri" -P "$ppd" -o printer-is-shared=false 2>/dev/null
+    fi && echo "Ready: Ricoh SP $model ($queue)" || { echo "Cannot add Ricoh SP $model"; exit 1; }
 done < <(lpinfo --include-schemes usb -v)
 
 [ -n "$found" ] || echo "No supported printer found. Connect it by USB, turn it on and run: $0"

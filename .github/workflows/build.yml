@@ -12,12 +12,9 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        # The packages need the same or newer macOS than the one they are built on
-        os: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # The package needs the same or newer macOS than the one it is built on
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
@@ -30,7 +27,7 @@ jobs:
         run: ./test-pkg
       - uses: actions/upload-artifact@v7
         with:
-          name: package-${{ matrix.os }}
+          name: package
           path: |
             build/*.pkg
             build/SOURCES.tsv
@@ -62,14 +59,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           arm=$(cat artifacts/*/min-macos-arm64)
-          intel=$(cat artifacts/*/min-macos-x86_64)
           cat > notes.md <<EOF
-          Connect the printer by USB, turn it on and open the package:
+          Connect the printer by USB, turn it on and open RicohDDST-arm64.pkg. Needs Apple silicon and macOS $arm or newer.
 
-          - **Apple silicon**, macOS $arm or newer: RicohDDST-arm64.pkg
-          - **Intel**, macOS $intel or newer: RicohDDST-x86_64.pkg
-
-          The packages are not signed: if macOS refuses to open one, allow it in System Settings, Privacy & Security.
+          The package is not signed: if macOS refuses to open it, allow it in System Settings, Privacy & Security.
 
           The source-* files are the source code of the bundled GPL tools. They are not needed for printing.
           EOF

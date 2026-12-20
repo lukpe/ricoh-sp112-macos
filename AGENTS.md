@@ -8,7 +8,7 @@ macOS-only CUPS driver for Ricoh Aficio SP-100/SP-200-family laser printers. No 
 - `build-pkg` — builds `build/RicohDDST-<arch>.pkg` (gitignored): filter, PPDs, `add-printer`, relocated Homebrew gs + pbmtojbg. Installs to `/Library/Printers/RicohDDST`.
 - `add-printer` — run by the package; adds connected USB printers, one queue per model (`Ricoh_SP_112`).
 - `test-pkg` — installs the package (sudo) and prints through a real sandboxed CUPS queue into a local socket; `--no-install` tests what is already installed.
-- `.github/workflows/build.yml` — builds and tests on Apple silicon and Intel; a `v*` tag publishes a release.
+- `.github/workflows/build.yml` — builds and tests on Apple silicon (Intel runners took over 10 minutes just to install Ghostscript); a `v*` tag publishes a release.
 - `INSTALL` — install/build/debug procedures.
 
 ## Non-obvious
