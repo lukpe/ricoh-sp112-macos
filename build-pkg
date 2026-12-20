@@ -104,7 +104,16 @@ cat > build/distribution.xml <<EOF
     <title>Ricoh SP printer driver</title>
     <options customize="never" require-scripts="false" hostArchitectures="$arch"/>
     <domains enable_localSystem="true"/>
-    <volume-check><allowed-os-versions><os-version min="$minos"/></allowed-os-versions></volume-check>
+    <installation-check script="supported()"/>
+    <script><![CDATA[
+        function supported() {
+            if (system.compareVersions(system.version.ProductVersion, '$minos') >= 0) return true;
+            my.result.title = 'This Mac needs a newer macOS';
+            my.result.message = 'This package needs macOS $minos or newer, this Mac has ' + system.version.ProductVersion + '.';
+            my.result.type = 'Fatal';
+            return false;
+        }
+    ]]></script>
     <choices-outline><line choice="driver"/></choices-outline>
     <choice id="driver" title="Driver"><pkg-ref id="local.ricohddst"/></choice>
     <pkg-ref id="local.ricohddst">driver.pkg</pkg-ref>
@@ -112,4 +121,5 @@ cat > build/distribution.xml <<EOF
 EOF
 productbuild --quiet --distribution build/distribution.xml --package-path build "$pkg"
 rm -f build/driver.pkg build/distribution.xml
+echo "$minos" > "build/min-macos-$arch"
 echo "Built $pkg ($(du -h "$pkg" | awk '{ print $1 }')) for $arch, macOS $minos or newer"
